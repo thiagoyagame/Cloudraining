@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Nuvem Regadora</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
+        html, body { width: 100%; height: 100%; overflow: hidden; background: #3cb9e8; font-family: 'Trebuchet MS', 'Segoe UI', 'Arial Rounded MT Bold', Arial, sans-serif; }
+        #gameCanvas { display: block; width: 100%; height: 100%; }
+
+        #hud { position: fixed; top: 10px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; z-index: 10; gap: 8px; flex-wrap: wrap; }
+        .hud-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .pill {
+          background: linear-gradient(180deg, #2c5d86 0%, #1b3f63 100%);
+          color: #fff; padding: 4px 14px; border-radius: 16px;
+          border: 3px solid #0f2a47;
+          font-weight: 800; font-size: clamp(12px, 2vw, 16px);
+          box-shadow: 0 3px 0 #0a1d33, 0 6px 10px rgba(0,0,0,.2);
+          display: flex; align-items: center; gap: 6px; line-height: 1.2;
+          transition: border-color .2s, box-shadow .2s;
+        }
+        .pill.low-water {
+          border-color: #ff595e;
+          box-shadow: 0 0 12px rgba(255, 89, 94, 0.8), 0 3px 0 #0a1d33;
+          animation: pulseWarn 0.8s infinite alternate;
+        }
+        @keyframes pulseWarn {
+          from { transform: scale(1); }
+          to { transform: scale(1.04); }
+        }
+        .pill span.val { color: #ffd23f; font-size: 1.2em; text-shadow: 0 2px 0 rgba(0,0,0,.3); }
+        .btn-hud {
+          pointer-events: auto; cursor: pointer; font-family: inherit;
+          border: 3px solid #4a2d12;
+          background: linear-gradient(180deg, #c98a52 0%, #8a5430 100%);
+          color: #fff; font-weight: 800; font-size: clamp(12px, 2vw, 15px);
+          padding: 4px 14px; border-radius: 14px;
+          text-shadow: 0 2px 0 rgba(60,30,10,.7);
+          box-shadow: 0 4px 0 #4a2d12, 0 6px 12px rgba(0,0,0,.2); transition: transform .1s;
+        }
+        .btn-hud:active { transform: translateY(3px); box-shadow: 0 1px 0 #4a2d12; }
+
+        .overlay { position: fixed; inset: 0; background: rgba(14, 42, 71, 0.5); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
+        .hidden { display: none !important; }
+        .card {
+          background: linear-gradient(180deg, #fffdf2 0%, #ffeec2 100%);
+          border-radius: 28px; padding: clamp(18px, 3vw, 28px); max-width: 480px; width: 100%; text-align: center;
+          border: 6px solid #5a3214;
+          box-shadow: 0 0 0 4px #8a5430, 0 18px 40px rgba(0,0,0,.35);
+        }
+        .card h1 {
+          font-size: clamp(30px, 6vw, 44px); line-height: 1.05; margin-bottom: 10px; color: #ffb300; font-weight: 900;
+          -webkit-text-stroke: 7px #5a2d00; paint-order: stroke fill; text-shadow: 0 4px 0 #5a2d00;
+        }
+        .card p { color: #4a2d12; font-size: clamp(14px, 2.4vw, 16px); font-weight: 600; line-height: 1.35; margin-bottom: 14px; }
+        .legend { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; font-size: 13px; font-weight: 800; }
+        .legend-item { padding: 3px 12px; border-radius: 12px; border: 3px solid #16324f; background: #e0f4ff; color: #16324f; }
+        .legend-item:nth-child(1) { background: #ffd9a0; } .legend-item:nth-child(2) { background: #b9f0b0; } .legend-item:nth-child(3) { background: #bfe0ff; } .legend-item:nth-child(4) { background: #c9f4ff; }
+        .btn-primary {
+          cursor: pointer; font-family: inherit; border: 4px solid #0b4a22;
+          background: linear-gradient(180deg, #5fd36a 0%, #2f9e44 100%);
+          color: #fff; font-size: clamp(18px, 3.2vw, 24px); font-weight: 900; padding: 6px 38px; border-radius: 999px;
+          text-shadow: 0 3px 0 rgba(0,60,20,.6);
+          box-shadow: 0 6px 0 #0b4a22, 0 12px 20px rgba(0,0,0,.25); transition: transform .1s;
+        }
+        .btn-primary:active { transform: translateY(4px); box-shadow: 0 2px 0 #0b4a22; }
+        .stats-box { background: #e0f4ff; border: 4px solid #16324f; border-radius: 18px; padding: 8px 12px; margin-bottom: 16px; display: flex; justify-content: space-around; font-weight: 800; color: #16324f; }
+        #powers { position: fixed; top: 58px; left: 12px; display: flex; gap: 6px; flex-wrap: wrap; z-index: 10; pointer-events: none; }
+        .chip { background: linear-gradient(180deg, #ffe27a, #ffb300); border: 3px solid #5a2d00; color: #4a2d12; font-weight: 800; padding: 1px 12px; border-radius: 14px; font-size: 14px; box-shadow: 0 3px 0 #5a2d00; }
+        .chip.hot { background: linear-gradient(180deg, #ff9a5a, #e8431c); color: #fff; }
+        .langs { display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; }
+        .langs button { cursor: pointer; font-family: inherit; font-weight: 800; font-size: 14px; padding: 2px 14px; border-radius: 12px; border: 3px solid #5a3214; background: #fff6d8; color: #4a2d12; }
+        .langs button.on { background: linear-gradient(180deg, #5fd36a, #2f9e44); color: #fff; border-color: #0b4a22; text-shadow: 0 2px 0 rgba(0,60,20,.5); }
+        #pvWrap { margin: 0 auto 8px; width: 200px; height: 140px; border: 4px solid #5a3214; border-radius: 18px; overflow: hidden; background: #bdeefa; }
+        #pvWrap canvas { width: 100%; height: 100%; display: block; }
+        .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+        .btn-second { cursor: pointer; font-family: inherit; border: 3px solid #4a2d12; background: linear-gradient(180deg, #c98a52, #8a5430); color: #fff; font-weight: 800; font-size: 16px; padding: 4px 22px; border-radius: 999px; text-shadow: 0 2px 0 rgba(60,30,10,.7); box-shadow: 0 4px 0 #4a2d12; }
+        .btn-second:active { transform: translateY(3px); box-shadow: 0 1px 0 #4a2d12; }
+        .rank-list { text-align: left; margin: 0 auto 14px; max-width: 360px; }
+        .rank-row { display: flex; align-items: center; gap: 8px; padding: 3px 10px; margin-bottom: 4px; border-radius: 12px; border: 3px solid #16324f; background: #e0f4ff; color: #16324f; font-weight: 800; font-size: 15px; }
+        .rank-row:nth-child(1) { background: #ffe27a; } .rank-row:nth-child(2) { background: #e3e7ee; } .rank-row:nth-child(3) { background: #f2c9a0; }
+        .rank-row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .rank-row .lv { font-size: 12px; opacity: .7; }
+        .rank-empty { color: #4a2d12; font-weight: 700; padding: 10px 0; }
+        #pForm { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; flex-wrap: wrap; }
+        #pName { font-family: inherit; font-weight: 800; font-size: 17px; padding: 4px 12px; border-radius: 12px; border: 3px solid #5a3214; background: #fff; color: #4a2d12; width: 230px; max-width: 100%; touch-action: auto; user-select: text; -webkit-user-select: text; }
+        .dev { margin-top: 14px; font-size: 13px; font-weight: 700; color: #6b4a2a; }
+        .dev a { color: #0b5d8a; font-weight: 800; text-decoration: none; border-bottom: 2px solid #4cc9f0; touch-action: auto; }
+        .stars { font-size: 38px; letter-spacing: 4px; margin-bottom: 6px; }
+    </style>
+</head>
+<body>
+<div id="hud">
+    <div class="hud-group">
+        <div class="pill">⭐ <span data-i18n="score">Pontos:</span> <span class="val" id="hudScore">0</span></div>
+        <div class="pill">🌸 <span data-i18n="plants">Plantas:</span> <span class="val" id="hudBlooming">0</span>/<span id="hudAlive">5</span></div>
+        <div class="pill" id="pillWater">💧 <span data-i18n="cloud">Nuvem:</span> <span class="val" id="hudWater">100%</span></div>
+    </div>
+    <div class="hud-group">
+        <div class="pill">🏁 <span data-i18n="level">Fase</span> <span class="val" id="hudLevel">1/8</span></div>
+        <div class="pill">⏱️ <span class="val" id="hudTime">0s</span></div>
+        <button class="btn-hud" id="btnMute" title="Som">🔊</button>
+        <button class="btn-hud" id="btnPause"><b>II</b></button>
+        <button class="btn-hud" id="btnRestart">🔄</button>
+    </div>
+</div>
+<div id="powers"></div>
+
+<div id="startScreen" class="overlay">
+    <div class="card">
+        <h1 data-i18n="title">☁️ Nuvem Regadora</h1>
+        <div class="langs">
+            <button data-lang="pt">Português</button><button data-lang="en">English</button><button data-lang="es">Español</button>
+        </div>
+        <p data-i18n="intro">Arraste a nuvem pelo céu e <strong>segure o dedo (ou clique / Espaço)</strong> para fazer chover! Mantenha as plantas na <strong>faixa verde</strong> da barrinha, sem deixar secar nem afogar.</p>
+        <div class="legend">
+            <div class="legend-item" data-i18n="lg1">🏜️ Seca: morre</div><div class="legend-item" data-i18n="lg2">🌸 Faixa verde: pontos</div>
+            <div class="legend-item" data-i18n="lg3">🌊 Excesso: afoga</div><div class="legend-item" data-i18n="lg4">💧 O lago recarrega</div>
+        </div>
+        <div class="btn-row"><button class="btn-primary" id="btnStart" data-i18n="play">▶ Jogar</button></div>
+        <div class="btn-row" style="margin-top:12px"><button class="btn-second hidden" id="btnContinue"></button><button class="btn-second" id="btnRank" data-i18n="ranking">🏆 Ranking</button></div>
+        <div class="dev"><span data-i18n="dev">Desenvolvido por</span> <a href="https://github.com/thiagoyagame" target="_blank" rel="noopener">Thiago · github.com/thiagoyagame</a></div>
+    </div>
+</div>
+
+<div id="panel" class="overlay hidden" style="z-index:30">
+    <div class="card">
+        <div id="pvWrap" class="hidden"><canvas id="pvCanvas" width="400" height="280"></canvas></div>
+        <h1 id="pTitle" style="font-size:clamp(24px,5vw,34px)"></h1>
+        <div id="pStars" class="stars hidden"></div>
+        <p id="pText"></p>
+        <div id="pStats" class="stats-box hidden"></div>
+        <div id="pForm" class="hidden"><input id="pName" maxlength="20" autocomplete="off"><button class="btn-second" id="pSave"></button></div>
+        <div class="btn-row"><button class="btn-primary" id="pBtn"></button><button class="btn-second hidden" id="pBtn2"></button></div>
+    </div>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+    const $ = id => document.getElementById(id);
+
+    // ================== MOTOR DE SOM WEB AUDIO (SEM ARQUIVOS EXTERNOS) ==================
+    const SFX = (() => {
+      let actx = null;
+      let muted = false;
+      let rainGain = null;
+      let rainSource = null;
+
+      function ensureCtx() {
+        if (muted) return null;
+        if (!actx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          actx = new AC();
+        }
+        if (actx.state === 'suspended') {
+          actx.resume().catch(() => {});
+        }
+        return actx;
+      }
+
+      function createNoiseBuffer(ctx, duration = 1.5) {
+        const len = Math.floor(ctx.sampleRate * duration);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        return buf;
+      }
+
+      function setRaining(active) {
+        if (muted || !active) {
+          if (rainGain && actx) {
+            try { rainGain.gain.setTargetAtTime(0.0001, actx.currentTime, 0.04); } catch (e) {}
+          }
+          return;
+        }
+        const ctx = ensureCtx();
+        if (!ctx) return;
+        if (!rainSource) {
+          const buf = createNoiseBuffer(ctx, 2.0);
+          rainSource = ctx.createBufferSource();
+          rainSource.buffer = buf;
+          rainSource.loop = true;
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 1150;
+          filter.Q.value = 0.7;
+
+          rainGain = ctx.createGain();
+          rainGain.gain.value = 0.0001;
+
+          rainSource.connect(filter);
+          filter.connect(rainGain);
+          rainGain.connect(ctx.destination);
+          rainSource.start();
+        }
+        try { rainGain.gain.setTargetAtTime(0.045, ctx.currentTime, 0.05); } catch (e) {}
+      }
+
+      function tone(freq, endFreq, dur, type = 'sine', vol = 0.12, delay = 0) {
+        if (muted) return;
+        const ctx = ensureCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq && endFreq !== freq) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+        }
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(vol, now + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+
+      return {
+        unlock: () => { ensureCtx(); },
+        toggleMute: () => {
+          muted = !muted;
+          if (muted) setRaining(false);
+          return muted;
+        },
+        isMuted: () => muted,
+        setRaining,
+        click: () => tone(520, 680, 0.06, 'triangle', 0.08),
+        point: () => {
+          tone(660, 880, 0.08, 'sine', 0.07, 0);
+          tone(880, 1046, 0.09, 'sine', 0.06, 0.05);
+        },
+        power: () => {
+          tone(440, 587, 0.09, 'triangle', 0.1, 0);
+          tone(587, 784, 0.1, 'triangle', 0.1, 0.07);
+          tone(784, 1046, 0.14, 'triangle', 0.11, 0.14);
+        },
+        plantDie: () => {
+          tone(340, 130, 0.28, 'sawtooth', 0.08, 0);
+        },
+        levelWin: () => {
+          tone(523.25, 523.25, 0.1, 'triangle', 0.11, 0);
+          tone(659.25, 659.25, 0.1, 'triangle', 0.11, 0.1);
+          tone(783.99, 783.99, 0.12, 'triangle', 0.11, 0.2);
+          tone(1046.5, 1046.5, 0.24, 'triangle', 0.13, 0.32);
+        },
+        gameOver: () => {
+          tone(311.13, 277.18, 0.16, 'sawtooth', 0.09, 0);
+          tone(277.18, 220, 0.18, 'sawtooth', 0.09, 0.16);
+          tone(220, 146.83, 0.32, 'sawtooth', 0.09, 0.34);
+        }
+      };
+    })();
+
+    const canvas = $('gameCanvas');
+    let ctx = canvas.getContext('2d');
+    const hudScore = $('hudScore'), hudBlooming = $('hudBlooming'), hudAlive = $('hudAlive'), hudWater = $('hudWater'), hudTime = $('hudTime'), pillWater = $('pillWater');
+    let W = 0, H = 0, groundY = 0, lastTime = 0, globalTick = 0;
+    let gameState = 'START';
+    let score = 0, elapsedTime = 0, scoreTickTimer = 0;
+    const cloud = { x: 0, targetX: 0, y: 0, width: 110, height: 56, water: 100, isRaining: false, rainSpawnTimer: 0, bobPhase: 0 };
+    const pond = { x: 0, width: 140 };
+    let plantSpacing = 80;
+    let flowers = [], raindrops = [], particles = [], popups = [], bgClouds = [];
+
+    function resize() {
+      W = canvas.width = window.innerWidth || document.documentElement.clientWidth || 800;
+      H = canvas.height = window.innerHeight || document.documentElement.clientHeight || 450;
+      groundY = H * 0.78;
+      cloud.y = Math.max(118, H * 0.24);
+      cloud.width = Math.max(88, Math.min(130, W * 0.13)); cloud.height = cloud.width * 0.52;
+      pond.x = Math.max(12, W * 0.02); pond.width = Math.max(100, Math.min(165, W * 0.17));
+      if (cloud.x === 0) { cloud.x = W * 0.5; cloud.targetX = cloud.x; }
+      else { cloud.x = Math.max(cloud.width * 0.5, Math.min(W - cloud.width * 0.5, cloud.x)); cloud.targetX = cloud.x; }
+      layoutFlowers();
+    }
+
+    function layoutFlowers() {
+      if (!flowers.length) return;
+      const startX = pond.x + pond.width + Math.max(38, W * 0.055);
+      const endX = W - Math.max(38, W * 0.055);
+      const span = Math.max(60, endX - startX);
+      const step = flowers.length > 1 ? span / (flowers.length - 1) : span;
+      plantSpacing = step;
+      flowers.forEach((f, i) => {
+        f.x = flowers.length > 1 ? startX + step * i : (startX + endX) * 0.5;
+        f.y = groundY;
+      });
+    }
+
+    function initBgClouds() {
+      bgClouds = [];
+      for (let i = 0; i < 4; i++) bgClouds.push({ x: Math.random() * W, y: 55 + Math.random() * (H * 0.25), speed: 8 + Math.random() * 12, scale: 0.6 + Math.random() * 0.6 });
+    }
+
+    const LANGS = {
+      pt: {
+        name: 'Português',
+        ranking: '🏆 Ranking', rank_title: '🏆 Ranking', rank_empty: 'Ninguém no ranking ainda. Seja o primeiro!', rank_save: '💾 Salvar', rank_name: 'Seu nome', rank_saved: '✅ Salvo no ranking!', back: '◀ Voltar', dev: 'Desenvolvido por', lv_short: 'Fase', title: '☁️ Nuvem Regadora', play: '▶ Jogar', cont: '⏩ Continuar (Fase {n})', resume: '▶ Continuar',
+        intro: 'Arraste a nuvem pelo céu e <strong>segure o dedo (ou clique / Espaço)</strong> para fazer chover! Mantenha as plantas na <strong>faixa verde</strong> da barrinha, sem deixar secar nem afogar.',
+        lg1: '🏜️ Seca: morre', lg2: '🌸 Faixa verde: pontos', lg3: '🌊 Excesso: afoga', lg4: '💧 O lago recarrega',
+        score: 'Pontos:', plants: 'Plantas:', cloud: 'Nuvem:', level: 'Fase', recharge: '💧 RECARGA', language: 'Idioma',
+        lvl_title: 'Fase {n} – {name}', lvl_goal: 'Mantenha pelo menos uma planta viva até o tempo acabar ({s}s). Quanto mais plantas vivas, mais estrelas!',
+        names: ['Primeiros Brotos', 'Bolhas Mágicas', 'Chegou o Cacto', 'Super Tanque', 'Lagoa das Vitórias-régias', 'Orvalho da Manhã', 'Onda de Calor', 'Jardim Mestre'],
+        done_title: 'Fase {n} completa!', done_stats: '⭐ Pontos: {score}<br>🌱 Plantas vivas: {alive}/{total}', next: 'Próxima fase ▶',
+        over_title: '🥀 Fim de jogo', over_text: 'Todas as plantas murcharam ou se afogaram!', retry: '🔄 Tentar de novo', menu: '🏠 Menu',
+        win_title: '🏆 Jardim Mestre!', win_text: 'Você completou todas as fases e salvou o jardim!<br>Pontuação final: <strong>{score}</strong>', again: '🔄 Jogar de novo',
+        pause_title: '⏸ Pausa', pause_text: 'O jogo está parado.',
+        dry_pop: 'Secou! 🥀', drown_pop: 'Afogou! 🌊', heat_chip: '🔥 Calor!',
+        pw_double: 'Chuva Dupla!', pw_tank: 'Super Tanque!', pw_dew: 'Orvalho!', chip_double: '✨ Dupla', chip_tank: '🛢️ Tanque', chip_dew: '🌤️ Orvalho',
+        tut_basics_t: 'Como jogar', tut_basics_d: 'Arraste a nuvem e <strong>segure para chover</strong> 🌧️. A barrinha mostra a água de cada planta: mantenha na <strong>faixa clara</strong>! Quando a nuvem esvaziar, passe sobre o <strong>lago</strong> à esquerda para recarregar.',
+        tut_plant_cactus_t: '🌵 Novo: Cacto', tut_plant_cactus_d: 'O cacto bebe pouco e seca devagar. Ele gosta de <strong>pouca água</strong>: se receber demais, <strong>afoga</strong> rapidinho!',
+        tut_plant_lily_t: '🪷 Novo: Vitória-régia', tut_plant_lily_d: 'Planta aquática! Ela precisa de <strong>muita água</strong> e seca bem rápido. Mantenha a barrinha alta.',
+        tut_orb_double_t: '✨ Poder: Chuva Dupla', tut_orb_double_d: 'Passe a nuvem pela bolha mágica para pegá-la! Por alguns segundos a chuva fica <strong>mais larga e mais forte</strong>.',
+        tut_orb_tank_t: '🛢️ Poder: Super Tanque', tut_orb_tank_d: 'Enche o tanque e, por alguns segundos, a chuva <strong>não gasta água</strong>!',
+        tut_orb_dew_t: '🌤️ Poder: Orvalho', tut_orb_dew_d: 'Por alguns segundos as plantas <strong>não perdem água</strong>. Aproveite para respirar!',
+        tut_heat_t: '🔥 Onda de calor!', tut_heat_d: 'O sol apertou: durante a onda de calor as plantas <strong>secam quase 2x mais rápido</strong>. Fique de olho nas barrinhas!'
+      },
+      en: {
+        name: 'English',
+        ranking: '🏆 Ranking', rank_title: '🏆 Ranking', rank_empty: 'Nobody on the ranking yet. Be the first!', rank_save: '💾 Save', rank_name: 'Your name', rank_saved: '✅ Saved to the ranking!', back: '◀ Back', dev: 'Developed by', lv_short: 'Level', title: '☁️ Rain Cloud', play: '▶ Play', cont: '⏩ Continue (Level {n})', resume: '▶ Continue',
+        intro: 'Drag the cloud across the sky and <strong>hold your finger (or click / Space)</strong> to make it rain! Keep the plants in the <strong>green zone</strong> of the little bar: not too dry, not too wet.',
+        lg1: '🏜️ Dry: it dies', lg2: '🌸 Green zone: points', lg3: '🌊 Too much: it drowns', lg4: '💧 The pond refills you',
+        score: 'Score:', plants: 'Plants:', cloud: 'Cloud:', level: 'Level', recharge: '💧 REFILL', language: 'Language',
+        lvl_title: 'Level {n} – {name}', lvl_goal: 'Keep at least one plant alive until time runs out ({s}s). The more plants alive, the more stars!',
+        names: ['First Sprouts', 'Magic Bubbles', 'Here Comes the Cactus', 'Super Tank', 'Water Lily Lagoon', 'Morning Dew', 'Heat Wave', 'Master Garden'],
+        done_title: 'Level {n} complete!', done_stats: '⭐ Score: {score}<br>🌱 Plants alive: {alive}/{total}', next: 'Next level ▶',
+        over_title: '🥀 Game over', over_text: 'All the plants withered or drowned!', retry: '🔄 Try again', menu: '🏠 Menu',
+        win_title: '🏆 Master Garden!', win_text: 'You finished every level and saved the garden!<br>Final score: <strong>{score}</strong>', again: '🔄 Play again',
+        pause_title: '⏸ Paused', pause_text: 'The game is paused.',
+        dry_pop: 'Dried out! 🥀', drown_pop: 'Drowned! 🌊', heat_chip: '🔥 Heat!',
+        pw_double: 'Double Rain!', pw_tank: 'Super Tank!', pw_dew: 'Dew!', chip_double: '✨ Double', chip_tank: '🛢️ Tank', chip_dew: '🌤️ Dew',
+        tut_basics_t: 'How to play', tut_basics_d: 'Drag the cloud and <strong>hold to rain</strong> 🌧️. The little bar shows each plant\'s water: keep it in the <strong>light zone</strong>! When the cloud runs empty, fly over the <strong>pond</strong> on the left to refill.',
+        tut_plant_cactus_t: '🌵 New: Cactus', tut_plant_cactus_d: 'The cactus drinks little and dries slowly. It likes <strong>very little water</strong>: give it too much and it <strong>drowns</strong> fast!',
+        tut_plant_lily_t: '🪷 New: Water Lily', tut_plant_lily_d: 'An aquatic plant! It needs <strong>lots of water</strong> and dries out very fast. Keep its bar high.',
+        tut_orb_double_t: '✨ Power: Double Rain', tut_orb_double_d: 'Fly the cloud through the magic bubble to grab it! For a few seconds the rain gets <strong>wider and stronger</strong>.',
+        tut_orb_tank_t: '🛢️ Power: Super Tank', tut_orb_tank_d: 'Fills your tank, and for a few seconds the rain <strong>uses no water</strong>!',
+        tut_orb_dew_t: '🌤️ Power: Dew', tut_orb_dew_d: 'For a few seconds the plants <strong>stop losing water</strong>. Take a breather!',
+        tut_heat_t: '🔥 Heat wave!', tut_heat_d: 'The sun is blazing: during a heat wave the plants <strong>dry almost 2x faster</strong>. Watch the little bars!'
+      },
+      es: {
+        name: 'Español',
+        ranking: '🏆 Ranking', rank_title: '🏆 Ranking', rank_empty: 'Nadie en el ranking todavía. ¡Sé el primero!', rank_save: '💾 Guardar', rank_name: 'Tu nombre', rank_saved: '✅ ¡Guardado en el ranking!', back: '◀ Volver', dev: 'Desarrollado por', lv_short: 'Nivel', title: '☁️ Nube Regadora', play: '▶ Jugar', cont: '⏩ Continuar (Nivel {n})', resume: '▶ Continuar',
+        intro: 'Arrastra la nube por el cielo y <strong>mantén el dedo (o clic / Espacio)</strong> para que llueva. Mantén las plantas en la <strong>zona verde</strong> de la barrita: ni secas ni ahogadas.',
+        lg1: '🏜️ Seca: muere', lg2: '🌸 Zona verde: puntos', lg3: '🌊 Exceso: se ahoga', lg4: '💧 El lago recarga',
+        score: 'Puntos:', plants: 'Plantas:', cloud: 'Nube:', level: 'Nivel', recharge: '💧 RECARGA', language: 'Idioma',
+        lvl_title: 'Nivel {n} – {name}', lvl_goal: 'Mantén al menos una planta viva hasta que se acabe el tiempo ({s}s). ¡Cuantas más plantas vivas, más estrellas!',
+        names: ['Primeros Brotes', 'Burbujas Mágicas', 'Llegó el Cactus', 'Súper Tanque', 'Laguna de los Nenúfares', 'Rocío de la Mañana', 'Ola de Calor', 'Jardín Maestro'],
+        done_title: '¡Nivel {n} completo!', done_stats: '⭐ Puntos: {score}<br>🌱 Plantas vivas: {alive}/{total}', next: 'Siguiente nivel ▶',
+        over_title: '🥀 Fin del juego', over_text: '¡Todas las plantas se secaron o se ahogaron!', retry: '🔄 Intentar de nuevo', menu: '🏠 Menú',
+        win_title: '🏆 ¡Jardín Maestro!', win_text: '¡Completaste todos los niveles y salvaste el jardín!<br>Puntuación final: <strong>{score}</strong>', again: '🔄 Jugar de nuevo',
+        pause_title: '⏸ Pausa', pause_text: 'El juego está en pausa.',
+        dry_pop: '¡Se secó! 🥀', drown_pop: '¡Se ahogó! 🌊', heat_chip: '🔥 ¡Calor!',
+        pw_double: '¡Lluvia Doble!', pw_tank: '¡Súper Tanque!', pw_dew: '¡Rocío!', chip_double: '✨ Doble', chip_tank: '🛢️ Tanque', chip_dew: '🌤️ Rocío',
+        tut_basics_t: 'Cómo jugar', tut_basics_d: 'Arrastra la nube y <strong>mantén para llover</strong> 🌧️. La barrita muestra el agua de cada planta: ¡mantenla en la <strong>zona clara</strong>! Cuando la nube se vacíe, pasa sobre el <strong>lago</strong> de la izquierda para recargar.',
+        tut_plant_cactus_t: '🌵 Nuevo: Cactus', tut_plant_cactus_d: 'El cactus bebe poco y se seca despacio. Le gusta <strong>poca agua</strong>: si recibe demasiada, ¡<strong>se ahoga</strong> rápido!',
+        tut_plant_lily_t: '🪷 Nuevo: Nenúfar', tut_plant_lily_d: '¡Planta acuática! Necesita <strong>mucha agua</strong> y se seca muy rápido. Mantén su barrita alta.',
+        tut_orb_double_t: '✨ Poder: Lluvia Doble', tut_orb_double_d: '¡Pasa la nube por la burbuja mágica para atraparla! Durante unos segundos la lluvia es <strong>más ancha y más fuerte</strong>.',
+        tut_orb_tank_t: '🛢️ Poder: Súper Tanque', tut_orb_tank_d: 'Llena el tanque y, durante unos segundos, la lluvia <strong>no gasta agua</strong>.',
+        tut_orb_dew_t: '🌤️ Poder: Rocío', tut_orb_dew_d: 'Durante unos segundos las plantas <strong>no pierden agua</strong>. ¡Respira un poco!',
+        tut_heat_t: '🔥 ¡Ola de calor!', tut_heat_d: 'El sol aprieta: durante la ola de calor las plantas <strong>se secan casi 2 veces más rápido</strong>. ¡Vigila las barritas!'
+      }
+    };
+
+    const OUT = '#3b2411';
+    function drawRoundRectPath(x, y, w, h, r) {
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(x, y, w, h, r);
+      } else {
+        const rr = Math.min(r, w * 0.5, h * 0.5);
+        ctx.moveTo(x + rr, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rr);
+        ctx.arcTo(x + w, y + h, x, y + h, rr);
+        ctx.arcTo(x, y + h, x, y, rr);
+        ctx.arcTo(x, y, x + w, y, rr);
+        ctx.closePath();
+      }
+    }
+    function cloudPath(cx, cy, w, h) {
+      const r1 = h * 0.42, r2 = h * 0.54, r3 = h * 0.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - w * 0.25 + r1, cy); ctx.arc(cx - w * 0.25, cy, r1, 0, 6.3);
+      ctx.moveTo(cx + r2, cy - h * 0.2); ctx.arc(cx, cy - h * 0.2, r2, 0, 6.3);
+      ctx.moveTo(cx + w * 0.26 + r3, cy); ctx.arc(cx + w * 0.26, cy, r3, 0, 6.3);
+      drawRoundRectPath(cx - w * 0.4, cy - h * 0.12, w * 0.8, h * 0.52, h * 0.26);
+    }
+    function drawSimpleCloud(cx, cy, w, h, color, outline) {
+      ctx.save(); ctx.lineJoin = 'round';
+      cloudPath(cx, cy, w, h);
+      if (outline) { ctx.lineWidth = 9; ctx.strokeStyle = outline; ctx.stroke(); }
+      ctx.fillStyle = color; ctx.fill();
+      ctx.restore();
+    }
+    function outlined(pathFn, fill, lw = 4, stroke = OUT) {
+      ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      pathFn(); ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); ctx.fillStyle = fill; ctx.fill();
+      ctx.restore();
+    }
+    function pine(x, base, s) {
+      for (let k = 0; k < 3; k++) {
+        outlined(() => { ctx.beginPath(); ctx.moveTo(x, base - 84 * s + k * 26 * s); ctx.lineTo(x + 30 * s, base - 34 * s + k * 26 * s); ctx.lineTo(x - 30 * s, base - 34 * s + k * 26 * s); ctx.closePath(); }, k % 2 ? '#2f9a63' : '#3bb273', 3, '#1c5a3a');
+      }
+    }
+
+    function drawPond() {
+      const cx = pond.x + pond.width * 0.5, cy = groundY + 14, rw = pond.width * 0.52;
+      const lowWater = cloud.water < 15 && gameState === 'PLAYING';
+      const pulse = lowWater ? (0.5 + 0.5 * Math.sin(performance.now() * 0.012)) : 0;
+
+      if (lowWater) {
+        ctx.save();
+        ctx.fillStyle = `rgba(76, 201, 240, ${0.22 + pulse * 0.28})`;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rw + 12 + pulse * 6, 28 + pulse * 4, 0, 0, 6.3);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      outlined(() => { ctx.beginPath(); ctx.ellipse(cx, cy, rw, 21, 0, 0, 6.3); }, '#c9ccd1', 4, '#5a6068');
+      ctx.fillStyle = 'rgba(255,255,255,.4)';
+      for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28 + 0.3; ctx.beginPath(); ctx.ellipse(cx + Math.cos(a) * rw * 0.9, cy + Math.sin(a) * 16, 5, 3, 0, 0, 6.3); ctx.fill(); }
+      const wg = ctx.createLinearGradient(0, cy - 14, 0, cy + 14); wg.addColorStop(0, '#6fd8ff'); wg.addColorStop(1, '#1a9ae0');
+      outlined(() => { ctx.beginPath(); ctx.ellipse(cx, cy, pond.width * 0.43, 14, 0, 0, 6.3); }, wg, 3, '#0b5d8a');
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      const tm = performance.now() * 0.002;
+      ctx.beginPath(); ctx.ellipse(cx - 12, cy - 2, 12 + Math.sin(tm) * 2, 3.5, 0, 0, 6.3); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(cx + 20, cy + 3, 8 + Math.cos(tm) * 2, 2.5, 0, 0, 6.3); ctx.stroke();
+
+      ctx.save();
+      ctx.font = "800 14px 'Trebuchet MS','Segoe UI',sans-serif";
+      const lab = t('recharge');
+      const tw = ctx.measureText(lab).width + 20;
+      const badgeFill = lowWater && pulse > 0.5 ? '#ff595e' : '#1b3f63';
+      const badgeStroke = lowWater ? '#ffd23f' : '#0f2a47';
+      outlined(() => { ctx.beginPath(); drawRoundRectPath(cx - tw / 2, cy + 28, tw, 24, 10); }, badgeFill, 3, badgeStroke);
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(lab, cx, cy + 45);
+      ctx.restore();
+    }
+
+    function drawPlayerCloud() {
+      ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      const bobY = cloud.y + Math.sin(cloud.bobPhase) * 4, w = cloud.width, h = cloud.height, cx = cloud.x;
+      const wr = cloud.water / 100, raining = cloud.isRaining && cloud.water > 0;
+      const g = Math.round(255 - wr * 30);
+      const col = raining ? `rgb(${g - 30},${g - 12},255)` : `rgb(${g},${Math.min(255, g + 6)},255)`;
+      ctx.fillStyle = 'rgba(0,60,110,.16)'; ctx.beginPath(); ctx.ellipse(cx, bobY + h * 0.62, w * 0.4, 5, 0, 0, 6.3); ctx.fill();
+      drawSimpleCloud(cx, bobY, w, h, col, '#25507a');
+      ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(cx - w * 0.2, bobY - h * 0.36, w * 0.09, h * 0.07, -0.5, 0, 6.3); ctx.fill();
+      ctx.fillStyle = 'rgba(255,120,150,.5)'; ctx.beginPath(); ctx.ellipse(cx - w * 0.24, bobY + h * 0.1, w * 0.06, h * 0.07, 0, 0, 6.3); ctx.ellipse(cx + w * 0.24, bobY + h * 0.1, w * 0.06, h * 0.07, 0, 0, 6.3); ctx.fill();
+      const ey = bobY - h * 0.06, ex = w * 0.14;
+      for (const s of [-1, 1]) {
+        ctx.fillStyle = '#fff'; ctx.strokeStyle = '#16324f'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.ellipse(cx + s * ex, ey, w * 0.065, h * 0.15, 0, 0, 6.3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#16324f'; ctx.beginPath(); ctx.arc(cx + s * ex + (cloud.targetX - cx) * 0.02, ey + 1.5, w * 0.035, 0, 6.3); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx + s * ex - 1.5, ey - 1.5, 1.8, 0, 6.3); ctx.fill();
+      }
+      ctx.strokeStyle = '#16324f'; ctx.lineWidth = 2.8; ctx.beginPath();
+      const my = bobY + h * 0.12;
+      if (cloud.water <= 5) ctx.arc(cx, my + 8, 6, Math.PI * 1.1, Math.PI * 1.9);
+      else if (raining) { ctx.fillStyle = '#7a1f2b'; ctx.arc(cx, my, 7, 0, Math.PI); ctx.closePath(); ctx.fill(); }
+      else { ctx.arc(cx, my - 2, 6, 0.2, Math.PI - 0.2); }
+      ctx.stroke();
+      const tw = w * 0.7, th = 11, tx = cx - tw / 2, ty = bobY - h * 0.98;
+      outlined(() => { ctx.beginPath(); drawRoundRectPath(tx, ty, tw, th, 6); }, '#1b3f63', 3.5, '#0f2a47');
+      ctx.save(); ctx.beginPath(); drawRoundRectPath(tx, ty, tw, th, 6); ctx.clip();
+      const lowBlink = cloud.water < 15 && Math.sin(performance.now() * 0.015) > 0;
+      ctx.fillStyle = cloud.water < 20 ? (lowBlink ? '#ffd23f' : '#ff595e') : '#37c8ff';
+      ctx.fillRect(tx, ty, tw * wr, th);
+      ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(tx, ty + 1.5, tw * wr, 3); ctx.restore();
+      ctx.restore();
+    }
+
+    // ================== PLANTAS ==================
+    const PLANTS = {
+      flower: { lo: 30, hi: 75, die: 100, dry: 1,    start: [38, 56] },
+      cactus: { lo: 10, hi: 45, die: 68,  dry: 0.38, start: [22, 34] },
+      lily:   { lo: 55, hi: 92, die: 100, dry: 1.5,  start: [62, 78] }
+    };
+    const LEVELS = [
+      { dur: 40, mult: 0.5,  plants: ['flower','flower','flower','flower','flower'], orbs: [], heat: false },
+      { dur: 50, mult: 0.7,  plants: ['flower','flower','flower','flower','flower'], orbs: ['double'], heat: false },
+      { dur: 55, mult: 0.8,  plants: ['flower','cactus','flower','cactus','flower'], orbs: ['double'], heat: false },
+      { dur: 60, mult: 0.95, plants: ['cactus','flower','cactus','flower','cactus'], orbs: ['double','tank'], heat: false },
+      { dur: 65, mult: 1.0,  plants: ['lily','flower','cactus','lily','cactus','flower'], orbs: ['double','tank'], heat: false },
+      { dur: 70, mult: 1.15, plants: ['lily','flower','cactus','lily','cactus','flower'], orbs: ['double','tank','dew'], heat: false },
+      { dur: 75, mult: 1.25, plants: ['lily','flower','cactus','flower','cactus','lily','flower'], orbs: ['double','tank','dew'], heat: true },
+      { dur: 90, mult: 1.45, plants: ['flower','lily','cactus','flower','cactus','lily','flower'], orbs: ['double','tank','dew'], heat: true }
+    ];
+    const POWER_TIME = { double: 10, tank: 10, dew: 8 };
+    const POWER_ICON = { double: '✨', tank: '🛢️', dew: '🌤️' };
+    const PETALS = ['#ff4d6d', '#ffbe0b', '#fb5607', '#8338ec', '#ff006e'];
+
+    // ================== ESTADO & ARMAZENAMENTO SEGURO ==================
+    let level = 0, totalPlants = 0, levelStartScore = 0, orbCd = 6, heatCd = 14, heatT = 0;
+    let orb = null, powers = { double: 0, tank: 0, dew: 0 }, lastChips = '';
+    let seen = {}, maxLevel = 1, lang = 'pt';
+    const memStore = {};
+
+    function store(k, v) {
+      const s = JSON.stringify(v);
+      memStore[k] = s;
+      try { localStorage.setItem(k, s); } catch (e) {}
+    }
+    function load(k, d) {
+      try {
+        const v = localStorage.getItem(k);
+        if (v !== null) return JSON.parse(v);
+      } catch (e) {}
+      if (memStore[k] !== undefined) {
+        try { return JSON.parse(memStore[k]); } catch (e) {}
+      }
+      return d;
+    }
+
+    function t(k, vars) {
+      const baseLang = LANGS[lang] || LANGS.pt || LANGS.en;
+      let s = (baseLang && baseLang[k] !== undefined)
+        ? baseLang[k]
+        : ((LANGS.en && LANGS.en[k] !== undefined) ? LANGS.en[k] : k);
+      if (vars) {
+        for (const v in vars) {
+          s = String(s).split('{' + v + '}').join(vars[v]);
+        }
+      }
+      return s;
+    }
+
+    function applyLang() {
+      try {
+        document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
+        document.querySelectorAll('[data-i18n]').forEach(e => {
+          const val = t(e.dataset.i18n);
+          if (val !== undefined && val !== null) e.innerHTML = val;
+        });
+        document.querySelectorAll('.langs button').forEach(b => {
+          b.classList.toggle('on', b.dataset.lang === lang);
+        });
+        const titleStr = t('title');
+        if (typeof titleStr === 'string') document.title = titleStr.replace('☁️ ', '');
+        const cb = $('btnContinue');
+        if (cb) {
+          cb.classList.toggle('hidden', maxLevel <= 1);
+          cb.textContent = t('cont', { n: maxLevel });
+        }
+        lastChips = '';
+      } catch (err) {}
+    }
+
+    function setLang(l) {
+      lang = LANGS[l] ? l : 'pt';
+      store('nr_lang', lang);
+      applyLang();
+    }
+
+    // ================== PAINEL GENÉRICO ==================
+    const pvCanvas = $('pvCanvas'), pvCtx = pvCanvas.getContext('2d');
+    function showPanel(o) {
+      $('pTitle').innerHTML = o.title || '';
+      $('pText').innerHTML = o.text || '';
+      $('pStars').innerHTML = o.stars || '';
+      $('pStars').classList.toggle('hidden', !o.stars);
+      $('pStats').innerHTML = o.stats || '';
+      $('pStats').classList.toggle('hidden', !o.stats);
+      $('pvWrap').classList.toggle('hidden', !o.preview);
+      if (o.preview) {
+        try { drawPreview(o.preview); } catch (e) {}
+      }
+      $('pForm').classList.add('hidden');
+      $('pBtn').textContent = o.btn || t('resume');
+      $('pBtn2').classList.toggle('hidden', !o.btn2);
+      if (o.btn2) $('pBtn2').textContent = o.btn2;
+      $('pBtn').onclick = () => {
+        $('panel').classList.add('hidden');
+        if (typeof o.onBtn === 'function') o.onBtn();
+      };
+      $('pBtn2').onclick = () => {
+        $('panel').classList.add('hidden');
+        if (typeof o.onBtn2 === 'function') o.onBtn2();
+      };
+      $('panel').classList.remove('hidden');
+      if (o.save) offerSave(o.save[0], o.save[1]);
+    }
+    function esc(x) { return String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+    function getRank() { const r = load('nr_rank', []); return Array.isArray(r) ? r : []; }
+    function addRank(name, sc, lv) {
+      const r = getRank(); r.push({ n: name, s: Math.floor(sc), l: lv }); r.sort((a, b) => b.s - a.s); store('nr_rank', r.slice(0, 10));
+    }
+    function rankHTML() {
+      const r = getRank(); if (!r.length) return '<div class="rank-empty">' + t('rank_empty') + '</div>';
+      const med = ['🥇', '🥈', '🥉'];
+      return '<div class="rank-list">' + r.map((e, i) => '<div class="rank-row"><span>' + (med[i] || (i + 1) + '.') + '</span><span class="nm">' + esc(e.n) + '</span><span class="lv">' + t('lv_short') + ' ' + e.l + '</span><span>⭐ ' + e.s + '</span></div>').join('') + '</div>';
+    }
+    function showRanking() { showPanel({ title: t('rank_title'), text: rankHTML(), btn: t('back') }); }
+    function offerSave(sc, lv) {
+      if (sc <= 0) return;
+      const base = $('pText').innerHTML;
+      $('pForm').classList.remove('hidden'); $('pName').value = load('nr_name', ''); $('pName').placeholder = t('rank_name'); $('pSave').textContent = t('rank_save');
+      $('pSave').onclick = () => {
+        const name = ($('pName').value || '').trim().slice(0, 20) || '???'; store('nr_name', name); addRank(name, sc, lv);
+        $('pForm').classList.add('hidden'); $('pText').innerHTML = base + '<br><strong>' + t('rank_saved') + '</strong>' + rankHTML();
+      };
+    }
+    function hidePanel() { $('panel').classList.add('hidden'); }
+
+    function runTutorials(ids, done) {
+      const q = (Array.isArray(ids) ? ids : []).filter(id => !seen[id]);
+      const next = () => {
+        if (!q.length) {
+          if (typeof done === 'function') done();
+          return;
+        }
+        const id = q.shift();
+        seen[id] = 1;
+        store('nr_seen', seen);
+        showPanel({
+          title: t('tut_' + id + '_t'),
+          text: t('tut_' + id + '_d'),
+          preview: id,
+          btn: t('resume'),
+          onBtn: next
+        });
+      };
+      next();
+    }
+
+    function drawPreview(id) {
+      const real = ctx; ctx = pvCtx;
+      const w = pvCanvas.width, h = pvCanvas.height;
+      const sky = ctx.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#3cb9e8'); sky.addColorStop(1, '#bdeefa');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+      if (id === 'heat') { ctx.fillStyle = 'rgba(255,150,40,.35)'; ctx.fillRect(0, 0, w, h); }
+      ctx.fillStyle = '#4cc15a'; ctx.fillRect(0, h - 36, w, 36); ctx.fillStyle = '#8a5430'; ctx.fillRect(0, h - 22, w, 22);
+      const fake = (type, hyd) => ({ type, x: w / 2, y: h - 34, hydration: hyd, alive: true, deathCause: '', petalColor: '#ff4d6d', swayPhase: 1, bloomScale: 1 });
+      if (id === 'basics') {
+        const sv = { x: cloud.x, y: cloud.y, w: cloud.width, h: cloud.height, r: cloud.isRaining, wt: cloud.water, b: cloud.bobPhase, tx: cloud.targetX };
+        cloud.x = w / 2; cloud.targetX = w / 2; cloud.y = 56; cloud.width = 90; cloud.height = 46; cloud.isRaining = true; cloud.water = 80; cloud.bobPhase = 0;
+        for (let i = 0; i < 6; i++) { const x = w / 2 - 22 + i * 9, y = 84 + (i * 17) % 30; outlined(() => { ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.quadraticCurveTo(x + 6, y + 1, x, y + 5); ctx.quadraticCurveTo(x - 6, y + 1, x, y - 8); }, '#4cc9f0', 2, '#0b5d8a'); }
+        drawPlayerCloud();
+        drawPlant(fake('flower', 50));
+        cloud.x = sv.x; cloud.y = sv.y; cloud.width = sv.w; cloud.height = sv.h; cloud.isRaining = sv.r; cloud.water = sv.wt; cloud.bobPhase = sv.b; cloud.targetX = sv.tx;
+      } else if (id === 'plant_cactus') drawPlant(fake('cactus', 25));
+      else if (id === 'plant_lily') drawPlant(fake('lily', 70));
+      else if (id.startsWith('orb_')) drawOrb({ x: w / 2, y: h / 2 - 6, type: id.slice(4), ph: 0, life: 9 });
+      else if (id === 'heat') {
+        ctx.fillStyle = 'rgba(255,90,20,.35)'; ctx.beginPath(); ctx.arc(w / 2, 52, 58, 0, 6.3); ctx.fill();
+        outlined(() => { ctx.beginPath(); ctx.arc(w / 2, 52, 36, 0, 6.3); }, '#ff7b1a', 4, '#a83200');
+        drawPlant(Object.assign(fake('flower', 18), {}));
+      }
+      ctx = real;
+    }
+
+    // ================== FLUXO DE FASES ==================
+    function newPlant(type, i) {
+      const P = PLANTS[type] || PLANTS.flower;
+      return {
+        type: PLANTS[type] ? type : 'flower',
+        x: 0,
+        y: groundY,
+        hydration: P.start[0] + Math.random() * (P.start[1] - P.start[0]),
+        alive: true,
+        deathCause: '',
+        petalColor: PETALS[i % PETALS.length],
+        swayPhase: Math.random() * 6.28,
+        bloomScale: 1,
+        dryRate: (2.6 + Math.random() * 0.8) * P.dry
+      };
+    }
+
+    function startLevel(n) {
+      if (!W || !H) resize();
+      try {
+        level = Math.max(1, Math.min(LEVELS.length, Number(n) || 1));
+        const L = LEVELS[level - 1];
+        score = levelStartScore;
+        elapsedTime = 0;
+        scoreTickTimer = 0;
+        cloud.water = 100;
+        cloud.isRaining = false;
+        cloud.x = W * 0.5;
+        cloud.targetX = cloud.x;
+        raindrops = [];
+        particles = [];
+        popups = [];
+        orb = null;
+        powers = { double: 0, tank: 0, dew: 0 };
+        orbCd = 6 + Math.random() * 4;
+        heatCd = 12 + Math.random() * 6;
+        heatT = 0;
+        flowers = L.plants.map((p, i) => newPlant(p, i));
+        totalPlants = flowers.length;
+        layoutFlowers();
+        initBgClouds();
+        updateHUD(0, totalPlants);
+      } catch (e) {}
+
+      const startEl = $('startScreen');
+      if (startEl) startEl.classList.add('hidden');
+      gameState = 'PLAYING';
+
+      try {
+        const L = LEVELS[Math.max(0, level - 1)];
+        const namesArr = t('names');
+        const levelName = Array.isArray(namesArr) ? (namesArr[level - 1] || '') : '';
+        showPanel({
+          title: t('lvl_title', { n: level, name: levelName }),
+          text: t('lvl_goal', { s: L.dur }),
+          btn: t('play'),
+          onBtn: () => {
+            const ids = [];
+            if (level === 1) ids.push('basics');
+            if (L.plants.includes('cactus')) ids.push('plant_cactus');
+            if (L.plants.includes('lily')) ids.push('plant_lily');
+            gameState = 'TUTORIAL';
+            runTutorials(ids, () => { gameState = 'PLAYING'; });
+          }
+        });
+      } catch (e) {
+        gameState = 'PLAYING';
+      }
+    }
+
+    function startNew() {
+      score = 0;
+      levelStartScore = 0;
+      startLevel(1);
+    }
+
+    function goMenu() {
+      gameState = 'START';
+      hidePanel();
+      const startEl = $('startScreen');
+      if (startEl) startEl.classList.remove('hidden');
+      flowers = [];
+      applyLang();
+    }
+
+    function levelComplete() {
+      gameState = 'DONE'; cloud.isRaining = false; SFX.setRaining(false); SFX.levelWin();
+      const alive = flowers.filter(f => f.alive).length, ratio = alive / Math.max(1, totalPlants);
+      score += alive * 50; levelStartScore = score; store('nr_score', score);
+      const starsN = ratio >= 1 ? 3 : ratio >= 0.5 ? 2 : 1;
+      if (level + 1 > maxLevel && level < LEVELS.length) { maxLevel = level + 1; store('nr_max', maxLevel); }
+      const stars = '⭐'.repeat(starsN) + '<span style="opacity:.25">' + '⭐'.repeat(3 - starsN) + '</span>';
+      if (level >= LEVELS.length) {
+        showPanel({ title: t('win_title'), text: t('win_text', { score: Math.floor(score) }), stars, btn: t('again'), onBtn: startNew, btn2: t('menu'), onBtn2: goMenu, save: [score, level] });
+      } else {
+        showPanel({ title: t('done_title', { n: level }), stars, stats: t('done_stats', { score: Math.floor(score), alive, total: totalPlants }), btn: t('next'), onBtn: () => startLevel(level + 1), btn2: t('menu'), onBtn2: goMenu });
+      }
+    }
+
+    function triggerGameOver() {
+      gameState = 'GAMEOVER'; cloud.isRaining = false; SFX.setRaining(false); SFX.gameOver();
+      const namesArr = t('names');
+      const levelName = Array.isArray(namesArr) ? (namesArr[level - 1] || '') : '';
+      showPanel({ title: t('over_title'), text: t('over_text'), stats: t('lvl_title', { n: level, name: levelName }), btn: t('retry'), onBtn: () => { startLevel(level); }, btn2: t('menu'), onBtn2: goMenu, save: [score, level] });
+    }
+
+    function togglePause() {
+      if (gameState === 'PLAYING') {
+        gameState = 'PAUSED'; cloud.isRaining = false;
+        showPanel({ title: t('pause_title'), text: t('pause_text'), btn: t('resume'), onBtn: () => { gameState = 'PLAYING'; }, btn2: t('menu'), onBtn2: goMenu });
+      }
+    }
+
+    // ================== ENTRADA ==================
+    function updatePointerPosition(x) { const half = cloud.width * 0.45; cloud.targetX = Math.max(half, Math.min(W - half, x)); }
+    canvas.addEventListener('pointerdown', e => { SFX.unlock(); if (gameState !== 'PLAYING') { SFX.setRaining(false); return; }
+      SFX.setRaining(cloud.isRaining && cloud.water > 0); updatePointerPosition(e.clientX); cloud.isRaining = true; });
+    window.addEventListener('pointermove', e => { if (gameState !== 'PLAYING') return; updatePointerPosition(e.clientX); });
+    window.addEventListener('pointerup', () => { cloud.isRaining = false; });
+    window.addEventListener('pointercancel', () => { cloud.isRaining = false; });
+    const keys = { left: false, right: false };
+    window.addEventListener('keydown', e => {
+      if (e.target && e.target.id === 'pName') return;
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+      if (e.code === 'Space' && gameState === 'PLAYING') { e.preventDefault(); cloud.isRaining = true; }
+      if ((e.code === 'KeyP' || e.code === 'Escape')) togglePause();
+    });
+    window.addEventListener('keyup', e => {
+      if (e.target && e.target.id === 'pName') return;
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+      if (e.code === 'Space') cloud.isRaining = false;
+    });
+
+    function handleStartClick(e) {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      startNew();
+    }
+    const btnStartEl = $('btnStart');
+    if (btnStartEl) {
+      btnStartEl.addEventListener('click', handleStartClick);
+      btnStartEl.addEventListener('pointerup', handleStartClick);
+    }
+
+    $('btnContinue').addEventListener('click', () => { score = load('nr_score', 0); levelStartScore = score; startLevel(Math.min(maxLevel, LEVELS.length)); });
+    $('btnRestart').addEventListener('click', () => {
+      if (gameState === 'START') return;
+      hidePanel();
+      if (level <= 1) levelStartScore = 0;
+      score = levelStartScore;
+      startLevel(level || 1);
+    });
+    $('btnRank').addEventListener('click', showRanking);
+    $('btnMute').addEventListener('click', () => {
+      const m = SFX.toggleMute();
+      $('btnMute').textContent = m ? '🔇' : '🔊';
+      if (!m) SFX.click();
+    });
+    $('btnPause').addEventListener('click', () => { SFX.click(); togglePause(); });
+    document.querySelectorAll('.langs button').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
+
+    function spawnPopup(x, y, text, color) { popups.push({ x, y, text, color, life: 1.0 }); }
+    function spawnSplash(x, y, color) {
+      for (let i = 0; i < 4; i++) particles.push({ x, y, vx: (Math.random() - 0.5) * 90, vy: -30 - Math.random() * 60, radius: 2 + Math.random() * 2.5, color, life: 0.45 });
+    }
+
+    // ================== ATUALIZAÇÃO ==================
+    function activatePower(type) {
+      SFX.power();
+      powers[type] = POWER_TIME[type];
+      if (type === 'tank') cloud.water = 100;
+      spawnPopup(cloud.x, cloud.y - 50, t('pw_' + type), '#ffd23f');
+      for (let i = 0; i < 14; i++) particles.push({ x: cloud.x, y: cloud.y, vx: (Math.random() - 0.5) * 200, vy: -80 - Math.random() * 100, radius: 3 + Math.random() * 3, color: '#ffe27a', life: 0.7 });
+    }
+
+    function update(dt) {
+      bgClouds.forEach(c => { c.x += c.speed * dt; if (c.x > W + 120) c.x = -120; });
+      if (gameState !== 'PLAYING') return;
+      const L = LEVELS[Math.max(0, level - 1)];
+      elapsedTime += dt;
+      for (const k in powers) powers[k] = Math.max(0, powers[k] - dt);
+
+      if (L.heat) {
+        if (heatT > 0) heatT -= dt;
+        else { heatCd -= dt; if (heatCd <= 0) { heatT = 7; heatCd = 18 + Math.random() * 8;
+          if (!seen.heat) { cloud.isRaining = false; gameState = 'TUTORIAL'; runTutorials(['heat'], () => { gameState = 'PLAYING'; }); } } }
+      }
+      const heatMult = heatT > 0 ? 1.9 : 1;
+      const evap = L.mult * (1 + Math.min(0.3, elapsedTime / L.dur * 0.3)) * heatMult * (powers.dew > 0 ? 0 : 1);
+
+      const keySpeed = W * 0.65;
+      if (keys.left) cloud.targetX -= keySpeed * dt; if (keys.right) cloud.targetX += keySpeed * dt;
+      const half = cloud.width * 0.45; cloud.targetX = Math.max(half, Math.min(W - half, cloud.targetX));
+      cloud.x += (cloud.targetX - cloud.x) * Math.min(1, dt * 16); cloud.bobPhase += dt * 3.2;
+
+      const pondCenter = pond.x + pond.width * 0.5;
+      if (Math.abs(cloud.x - pondCenter) < pond.width * 0.58 && cloud.water < 100) {
+        cloud.water = Math.min(100, cloud.water + 38 * dt);
+        if (Math.random() < 0.35) particles.push({ x: pond.x + 20 + Math.random() * (pond.width - 40), y: groundY + 4, vx: (cloud.x - pondCenter) * 0.4, vy: -90 - Math.random() * 50, radius: 3 + Math.random() * 3, color: 'rgba(224,247,250,.75)', life: 0.8 });
+      }
+
+      if (L.orbs.length) {
+        if (!orb) {
+          orbCd -= dt;
+          if (orbCd <= 0) {
+            const type = L.orbs[Math.floor(Math.random() * L.orbs.length)];
+            orb = { x: W * (0.2 + Math.random() * 0.6), y: cloud.y, vx: (Math.random() < 0.5 ? -1 : 1) * 38, type, ph: 0, life: 10 };
+            orbCd = 11 + Math.random() * 7;
+            if (!seen['orb_' + type]) { cloud.isRaining = false; gameState = 'TUTORIAL'; runTutorials(['orb_' + type], () => { gameState = 'PLAYING'; }); return; }
+          }
+        } else {
+          orb.ph += dt * 4; orb.x += orb.vx * dt; orb.life -= dt;
+          if (orb.x < 40 || orb.x > W - 40) orb.vx *= -1;
+          orb.y = cloud.y + Math.sin(orb.ph) * 12;
+          if (Math.abs(orb.x - cloud.x) < cloud.width * 0.6 && Math.abs(orb.y - (cloud.y + Math.sin(cloud.bobPhase) * 4)) < 46) { activatePower(orb.type); orb = null; }
+          else if (orb.life <= 0) orb = null;
+        }
+      }
+
+      const dbl = powers.double > 0;
+      if (cloud.isRaining && cloud.water > 0) {
+        if (powers.tank <= 0) cloud.water = Math.max(0, cloud.water - 16 * dt);
+        cloud.rainSpawnTimer += dt;
+        while (cloud.rainSpawnTimer >= 0.032) {
+          cloud.rainSpawnTimer -= 0.032;
+          raindrops.push({ x: cloud.x + (Math.random() - 0.5) * (cloud.width * (dbl ? 1.15 : 0.62)), y: cloud.y + cloud.height * 0.38, vy: 340 + Math.random() * 110, radius: 3.2 });
+        }
+      }
+      const hitRadius = Math.min(28, plantSpacing * 0.44);
+      for (let i = raindrops.length - 1; i >= 0; i--) {
+        const d = raindrops[i]; d.y += d.vy * dt; let hit = false;
+        for (const f of flowers) {
+          if (!f.alive) continue;
+          if (Math.abs(d.x - f.x) < hitRadius && d.y >= groundY - 26) { f.hydration = Math.min(100, f.hydration + 3.1 * (dbl ? 1.8 : 1)); spawnSplash(d.x, groundY - 6, '#48cae4'); hit = true; break; }
+        }
+        if (!hit && d.y >= groundY) { spawnSplash(d.x, groundY, '#90e0ef'); hit = true; }
+        if (hit) raindrops.splice(i, 1);
+      }
+
+      let blooming = 0, aliveCount = 0;
+      for (const f of flowers) {
+        f.swayPhase += dt * 2.4; if (!f.alive) continue;
+        const P = PLANTS[f.type];
+        aliveCount++;
+        f.hydration = Math.max(0, f.hydration - f.dryRate * evap * dt);
+        if (f.hydration <= 0) { f.alive = false; f.deathCause = 'dry'; aliveCount--; SFX.plantDie(); spawnPopup(f.x, groundY - 70, t('dry_pop'), '#ffb347'); continue; }
+        if (f.hydration >= P.die) { f.alive = false; f.deathCause = 'drowned'; aliveCount--; SFX.plantDie(); spawnPopup(f.x, groundY - 70, t('drown_pop'), '#6ec6ff'); continue; }
+        const ok = f.hydration >= P.lo && f.hydration <= P.hi;
+        if (ok) blooming++;
+        f.bloomScale += ((ok ? 1 : 0.55) - f.bloomScale) * Math.min(1, dt * 8);
+      }
+      scoreTickTimer += dt;
+      if (scoreTickTimer >= 1) {
+        scoreTickTimer -= 1;
+        if (blooming > 0) { score += blooming * 10; SFX.point(); flowers.forEach(f => { const P = PLANTS[f.type]; if (f.alive && f.hydration >= P.lo && f.hydration <= P.hi) spawnPopup(f.x, groundY - 84, '+10', '#7CFC8A'); }); }
+      }
+      for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 180 * dt; p.life -= dt; if (p.life <= 0) particles.splice(i, 1); }
+      for (let i = popups.length - 1; i >= 0; i--) { const p = popups[i]; p.y -= 32 * dt; p.life -= dt; if (p.life <= 0) popups.splice(i, 1); }
+      updateHUD(blooming, aliveCount);
+      if (aliveCount === 0) triggerGameOver();
+      else if (elapsedTime >= L.dur) levelComplete();
+    }
+
+    function updateHUD(blooming = 0, alive = flowers.length) {
+      hudScore.textContent = Math.floor(score); hudBlooming.textContent = blooming; hudAlive.textContent = alive;
+      const waterPct = Math.round(cloud.water);
+      hudWater.textContent = waterPct + '%';
+      pillWater.classList.toggle('low-water', waterPct < 15 && gameState === 'PLAYING');
+      const L = LEVELS[Math.max(0, level - 1)];
+      hudTime.textContent = Math.max(0, Math.ceil(L.dur - elapsedTime)) + 's';
+      $('hudLevel').textContent = (level || 1) + '/' + LEVELS.length;
+      let chips = '';
+      for (const k in powers) if (powers[k] > 0) chips += '<div class="chip">' + t('chip_' + k) + ' ' + Math.ceil(powers[k]) + 's</div>';
+      if (heatT > 0) chips += '<div class="chip hot">' + t('heat_chip') + '</div>';
+      if (chips !== lastChips) { $('powers').innerHTML = chips; lastChips = chips; }
+    }
+
+    // ================== DESENHO DAS PLANTAS ==================
+    function plantFace(x, y, s, mood, dead) {
+      ctx.save(); ctx.lineCap = 'round';
+      if (dead) {
+        ctx.strokeStyle = '#2a1a0a'; ctx.lineWidth = 2; ctx.beginPath();
+        for (const dx of [-4, 4]) { ctx.moveTo(x + dx * s - 2, y - 2); ctx.lineTo(x + dx * s + 2, y + 2); ctx.moveTo(x + dx * s + 2, y - 2); ctx.lineTo(x + dx * s - 2, y + 2); }
+        ctx.stroke(); ctx.restore(); return;
+      }
+      ctx.fillStyle = '#2a1a0a'; ctx.beginPath(); ctx.arc(x - 4 * s, y - 1.5 * s, 1.9 * s, 0, 6.3); ctx.arc(x + 4 * s, y - 1.5 * s, 1.9 * s, 0, 6.3); ctx.fill();
+      ctx.strokeStyle = '#2a1a0a'; ctx.lineWidth = 1.8; ctx.beginPath();
+      if (mood === 'dry') ctx.arc(x, y + 6 * s, 2.6 * s, Math.PI * 1.1, Math.PI * 1.9);
+      else if (mood === 'wet') ctx.arc(x, y + 3.5 * s, 2 * s, 0, 6.3);
+      else ctx.arc(x, y + 2 * s, 3 * s, 0.15, Math.PI - 0.15);
+      ctx.stroke(); ctx.restore();
+    }
+    function mood(f) { const P = PLANTS[f.type]; return f.hydration < P.lo ? 'dry' : f.hydration > P.hi ? 'wet' : 'ok'; }
+
+    function drawPlant(f) {
+      ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      const sway = f.alive ? Math.sin(f.swayPhase) * 2.5 : 0;
+      if (f.type === 'lily') {
+        const wetpool = () => { ctx.beginPath(); ctx.ellipse(f.x, f.y + 5, 40, 11, 0, 0, 6.3); };
+        outlined(wetpool, f.alive ? '#58c8f2' : '#8a9aa3', 3.5, '#0b5d8a');
+        ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(f.x + 18, f.y + 6, 10, 2.5, 0, 0, 6.3); ctx.stroke();
+        const padCol = !f.alive ? '#8a8f7a' : mood(f) === 'dry' ? '#b9c97a' : '#3dbb4f';
+        outlined(() => { ctx.beginPath(); ctx.moveTo(f.x, f.y + 1); ctx.ellipse(f.x, f.y + 1, 32, 10, 0, 0.35, 6.28 - 0.35); ctx.closePath(); }, padCol, 3.5);
+        if (!f.alive) {
+          outlined(() => { ctx.beginPath(); ctx.ellipse(f.x - 6, f.y - 4, 8, 4, 0.6, 0, 6.3); ctx.ellipse(f.x + 8, f.y - 3, 8, 4, -0.6, 0, 6.3); }, '#9a8a8a', 3);
+          plantFace(f.x, f.y - 3, 0.8, '', true);
+        } else {
+          const open = f.bloomScale;
+          for (const a of [-0.9, 0.9, -0.45, 0.45, 0]) {
+            outlined(() => { ctx.beginPath(); ctx.ellipse(f.x + Math.sin(a) * 15 * open + sway, f.y - 14 * open - Math.cos(a) * 4, 7.5, 17 * (0.6 + 0.4 * open), a, 0, 6.3); }, a === 0 ? '#ffb3d9' : '#ff8cc6', 3);
+          }
+          plantFace(f.x + sway, f.y - 12 * open, 1, mood(f), false);
+        }
+      } else if (f.type === 'cactus') {
+        outlined(() => { ctx.beginPath(); ctx.ellipse(f.x, f.y + 4, 27, 9, 0, 0, 6.3); }, '#c98a52', 3.5);
+        const m = f.alive ? mood(f) : 'dead';
+        const col = m === 'dead' ? '#9b9a62' : m === 'dry' ? '#a8c25a' : m === 'wet' ? '#2fae8a' : '#3dbb4f';
+        const sw = sway, droop = f.alive ? 0 : 1;
+        const shape = (w) => {
+          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.beginPath(); ctx.moveTo(f.x, f.y - 2); ctx.lineTo(f.x + sw * 0.5, f.y - 46 + droop * 6); ctx.lineWidth = 26 + w; ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(f.x - 8, f.y - 20); ctx.lineTo(f.x - 22, f.y - 20); ctx.lineTo(f.x - 22, f.y - (droop ? 26 : 38)); ctx.lineWidth = 12 + w; ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(f.x + 8, f.y - 28); ctx.lineTo(f.x + 22, f.y - 28); ctx.lineTo(f.x + 22, f.y - (droop ? 30 : 44)); ctx.lineWidth = 12 + w; ctx.stroke();
+        };
+        ctx.strokeStyle = OUT; shape(7); ctx.strokeStyle = col; shape(0);
+        ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(f.x - 6, f.y - 8); ctx.lineTo(f.x - 6 + sw * 0.4, f.y - 40 + droop * 6); ctx.stroke();
+        ctx.strokeStyle = '#1c6b2c'; ctx.lineWidth = 1.5; ctx.beginPath();
+        for (const [sx, sy] of [[9, -34], [-10, -14], [10, -12], [-3, -46]]) { ctx.moveTo(f.x + sx, f.y + sy); ctx.lineTo(f.x + sx + 3, f.y + sy - 3); ctx.moveTo(f.x + sx, f.y + sy); ctx.lineTo(f.x + sx - 3, f.y + sy - 3); }
+        ctx.stroke();
+        plantFace(f.x + sw * 0.4, f.y - 26, 1, m, !f.alive);
+        if (f.alive) {
+          const s2 = f.bloomScale, tx = f.x + sw * 0.5, ty = f.y - 52;
+          const pet = () => { ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28 - 1.57; const px = tx + Math.cos(a) * 7 * s2, py = ty + Math.sin(a) * 7 * s2; ctx.moveTo(px + 5.5 * s2, py); ctx.arc(px, py, 5.5 * s2, 0, 6.3); } };
+          pet(); ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.stroke(); pet(); ctx.fillStyle = '#ff7eb6'; ctx.fill();
+          outlined(() => { ctx.beginPath(); ctx.arc(tx, ty, 4.5 * s2, 0, 6.3); }, '#ffd23f', 2.5);
+        }
+      } else {
+        drawFlowerPlant(f, sway);
+      }
+      drawHydrationBar(f);
+      ctx.restore();
+    }
+
+    function drawFlowerPlant(f, sway) {
+      outlined(() => { ctx.beginPath(); ctx.ellipse(f.x, f.y + 4, 27, 9, 0, 0, 6.3); }, '#7e4a26', 3.5);
+      if (f.alive && f.hydration > 75) {
+        const ps = ((f.hydration - 75) / 25) * 28;
+        ctx.fillStyle = 'rgba(40,170,230,.6)'; ctx.strokeStyle = '#0b5d8a'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.ellipse(f.x, f.y + 6, 18 + ps, 7, 0, 0, 6.3); ctx.fill(); ctx.stroke();
+      }
+      if (!f.alive) {
+        const dry = f.deathCause === 'dry';
+        ctx.strokeStyle = OUT; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.quadraticCurveTo(f.x + 12, f.y - 22, f.x + 22, f.y - 8); ctx.stroke();
+        ctx.strokeStyle = dry ? '#b88a50' : '#5f8f5a'; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.quadraticCurveTo(f.x + 12, f.y - 22, f.x + 22, f.y - 8); ctx.stroke();
+        outlined(() => { ctx.beginPath(); ctx.arc(f.x + 24, f.y - 6, 9, 0, 6.3); }, dry ? '#a5712f' : '#4f7a55', 3.5);
+        plantFace(f.x + 24, f.y - 6, 0.9, '', true);
+        return;
+      }
+      const m = mood(f), isDry = m === 'dry';
+      const hx = f.x + sway, hy = f.y - 46;
+      const stem = () => { ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.quadraticCurveTo(f.x + sway * 0.5, f.y - 24, hx, hy + 8); };
+      stem(); ctx.strokeStyle = OUT; ctx.lineWidth = 10; ctx.stroke();
+      stem(); ctx.strokeStyle = isDry ? '#a9c27a' : '#3dbb4f'; ctx.lineWidth = 5; ctx.stroke();
+      const leaf = isDry ? '#b5c99a' : '#4cc15a';
+      outlined(() => { ctx.beginPath(); ctx.ellipse(f.x - 11 + sway * 0.4, f.y - 20, 11, 5.5, -0.5, 0, 6.3); }, leaf, 3);
+      outlined(() => { ctx.beginPath(); ctx.ellipse(f.x + 11 + sway * 0.4, f.y - 26, 11, 5.5, 0.5, 0, 6.3); }, leaf, 3);
+      const sc = f.bloomScale, n = 6;
+      const petals = () => { ctx.beginPath(); for (let i = 0; i < n; i++) { const a = i / n * 6.28 + f.swayPhase * 0.15; const px = hx + Math.cos(a) * 12 * sc, py = hy + Math.sin(a) * 12 * sc; ctx.moveTo(px + 9 * sc, py); ctx.arc(px, py, 9 * sc, 0, 6.3); } };
+      petals(); ctx.lineWidth = 7; ctx.strokeStyle = OUT; ctx.stroke(); petals(); ctx.fillStyle = isDry ? '#e9c46a' : f.petalColor; ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(hx - 8 * sc, hy - 10 * sc, 4 * sc, 0, 6.3); ctx.fill();
+      outlined(() => { ctx.beginPath(); ctx.arc(hx, hy, 9.5 * sc, 0, 6.3); }, '#ffd23f', 3.5);
+      plantFace(hx, hy, sc, m, false);
+      if (isDry) { ctx.fillStyle = '#4cc9f0'; ctx.beginPath(); ctx.arc(hx + 9 * sc, hy - 6 * sc, 2.2, 0, 6.3); ctx.fill(); }
+    }
+
+    function drawHydrationBar(f) {
+      const P = PLANTS[f.type];
+      const maxBarW = Math.max(36, Math.min(56, plantSpacing - 10));
+      const bw = maxBarW, bh = 12, bx = f.x - bw / 2, by = f.y + 20;
+      outlined(() => { ctx.beginPath(); drawRoundRectPath(bx, by, bw, bh, 6); }, '#1b3f63', 3.5, '#0f2a47');
+      ctx.save(); ctx.beginPath(); drawRoundRectPath(bx, by, bw, bh, 6); ctx.clip();
+      if (P.die < 100) { ctx.fillStyle = 'rgba(255,70,70,.35)'; ctx.fillRect(bx + bw * P.die / 100, by, bw, bh); }
+      ctx.fillStyle = 'rgba(120,255,140,.3)'; ctx.fillRect(bx + bw * P.lo / 100, by, bw * (P.hi - P.lo) / 100, bh);
+      if (f.alive) {
+        let c = '#2ee6a0'; if (f.hydration < P.lo) c = '#ff9f1c'; else if (f.hydration > P.hi) c = '#3a8bff';
+        ctx.fillStyle = c; ctx.fillRect(bx, by, bw * (f.hydration / 100), bh);
+        ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(bx, by + 1.5, bw * (f.hydration / 100), 3);
+      }
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.5; ctx.beginPath();
+      ctx.moveTo(bx + bw * P.lo / 100, by + 2); ctx.lineTo(bx + bw * P.lo / 100, by + bh - 2); ctx.moveTo(bx + bw * P.hi / 100, by + 2); ctx.lineTo(bx + bw * P.hi / 100, by + bh - 2); ctx.stroke();
+    }
+
+    function drawOrb(o) {
+      const r = 22 + Math.sin(o.ph * 1.3) * 1.5, fade = o.life < 2.5 ? (0.45 + 0.55 * Math.abs(Math.sin(o.ph * 3))) : 1;
+      ctx.save(); ctx.globalAlpha = fade;
+      const col = { double: '#ffe27a', tank: '#7fd8ff', dew: '#c4f5b8' }[o.type];
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(o.x, o.y, r + 9, 0, 6.3); ctx.fill();
+      const g = ctx.createRadialGradient(o.x - 7, o.y - 8, 3, o.x, o.y, r); g.addColorStop(0, '#fff'); g.addColorStop(1, col);
+      outlined(() => { ctx.beginPath(); ctx.arc(o.x, o.y, r, 0, 6.3); }, g, 4, '#5a3214');
+      ctx.font = '24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(POWER_ICON[o.type], o.x, o.y + 1);
+      ctx.restore();
+    }
+
+    // ================== CENA ==================
+    function draw() {
+      const gy = groundY, hot = heatT > 0, hk = hot ? Math.min(1, heatT / 1.2) : 0;
+      const sky = ctx.createLinearGradient(0, 0, 0, gy);
+      sky.addColorStop(0, hot ? '#e8a23c' : '#3cb9e8'); sky.addColorStop(1, hot ? '#ffe3a0' : '#bdeefa');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+      const sr = hot ? 44 + Math.sin(globalTick * 0.2) * 2 : 34;
+      ctx.fillStyle = hot ? 'rgba(255,110,30,.35)' : 'rgba(255,240,150,.4)'; ctx.beginPath(); ctx.arc(W - 70, 78, sr + 22, 0, 6.3); ctx.fill();
+      outlined(() => { ctx.beginPath(); ctx.arc(W - 70, 78, sr, 0, 6.3); }, hot ? '#ff8a1f' : '#ffe066', 4, hot ? '#a83200' : '#d98e04');
+      ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.arc(W - 80, 68, 9, 0, 6.3); ctx.fill();
+      const mh = Math.min(170, gy * 0.38);
+      for (const mx of [W * 0.2, W * 0.66]) {
+        outlined(() => { ctx.beginPath(); ctx.moveTo(mx - mh * 1.5, gy); ctx.lineTo(mx, gy - mh); ctx.lineTo(mx + mh * 1.5, gy); ctx.closePath(); }, '#6aa7cf', 4, '#3f6f93');
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(mx - mh * 0.28, gy - mh * 0.81); ctx.lineTo(mx, gy - mh); ctx.lineTo(mx + mh * 0.28, gy - mh * 0.81); ctx.lineTo(mx + mh * 0.1, gy - mh * 0.74); ctx.lineTo(mx - mh * 0.05, gy - mh * 0.84); ctx.lineTo(mx - mh * 0.16, gy - mh * 0.74); ctx.fill();
+      }
+      bgClouds.forEach(c => drawSimpleCloud(c.x, c.y, 76 * c.scale, 38 * c.scale, '#ffffff', 'rgba(120,190,225,.55)'));
+      for (let i = 0, x = W * 0.05; x < W; i++, x += 90 + (i % 3) * 38) pine(x, gy + 6, 0.75 + (i % 3) * 0.12);
+      outlined(() => { ctx.beginPath(); ctx.moveTo(-10, gy + 4); ctx.quadraticCurveTo(W * 0.28, gy - 52, W * 0.58, gy + 4); ctx.quadraticCurveTo(W * 0.82, gy - 40, W + 10, gy + 4); ctx.lineTo(W + 10, H); ctx.lineTo(-10, H); ctx.closePath(); }, hot ? '#9fcf5a' : '#5ccf6a', 4, '#1c6b2c');
+      const dirt = ctx.createLinearGradient(0, gy, 0, H); dirt.addColorStop(0, '#b97642'); dirt.addColorStop(1, '#7e4a26');
+      ctx.fillStyle = dirt; ctx.fillRect(0, gy + 14, W, H - gy);
+      ctx.fillStyle = 'rgba(60,30,10,.35)';
+      for (let x = 30, i = 0; x < W; x += 74, i++) { ctx.beginPath(); ctx.ellipse(x + (i * 37) % 30, gy + 46 + (i * 23) % 40, 12, 6, 0.2, 0, 6.3); ctx.fill(); }
+      ctx.save(); ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(0, gy - 6); ctx.lineTo(W, gy - 6); ctx.lineTo(W, gy + 14);
+      for (let x = W; x >= 0; x -= 26) { ctx.quadraticCurveTo(x - 6, gy + 30, x - 13, gy + 16); ctx.quadraticCurveTo(x - 19, gy + 6, x - 26, gy + 14); }
+      ctx.closePath(); ctx.lineWidth = 6; ctx.strokeStyle = '#1c6b2c'; ctx.stroke();
+      const gg = ctx.createLinearGradient(0, gy - 6, 0, gy + 28); gg.addColorStop(0, hot ? '#b8e060' : '#6fe07a'); gg.addColorStop(1, hot ? '#7ec040' : '#3dbb4f');
+      ctx.fillStyle = gg; ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(8, gy - 2, W - 16, 4); ctx.restore();
+
+      drawPond();
+      flowers.forEach(drawPlant);
+      if (powers.dew > 0) flowers.forEach(f => { if (!f.alive) return; for (let k = 0; k < 3; k++) { const a = globalTick * 0.08 + k * 2.1 + f.x; ctx.fillStyle = `rgba(255,255,255,${0.5 + 0.5 * Math.sin(a)})`; ctx.beginPath(); ctx.arc(f.x + Math.cos(a) * 26, f.y - 30 + Math.sin(a * 1.3) * 22, 2.6, 0, 6.3); ctx.fill(); } });
+      if (orb) drawOrb(orb);
+      raindrops.forEach(d => {
+        outlined(() => { ctx.beginPath(); ctx.moveTo(d.x, d.y - 9); ctx.quadraticCurveTo(d.x + 7, d.y + 1, d.x, d.y + 6); ctx.quadraticCurveTo(d.x - 7, d.y + 1, d.x, d.y - 9); }, powers.double > 0 ? '#ffe27a' : '#4cc9f0', 2.5, '#0b5d8a');
+        ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.arc(d.x - 1.8, d.y, 1.5, 0, 6.3); ctx.fill();
+      });
+      if (powers.tank > 0) { ctx.strokeStyle = 'rgba(80,200,255,.6)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(cloud.x, cloud.y, cloud.width * 0.75, cloud.height * 0.9, 0, 0, 6.3); ctx.stroke(); }
+      drawPlayerCloud();
+      particles.forEach(p => { ctx.globalAlpha = Math.max(0, p.life * 2); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.radius, 0, 6.3); ctx.fill(); });
+      ctx.globalAlpha = 1;
+      if (hot) { ctx.fillStyle = `rgba(255,110,20,${0.12 * hk})`; ctx.fillRect(0, 0, W, H); }
+      popups.forEach(pop => {
+        ctx.save(); ctx.globalAlpha = Math.max(0, pop.life);
+        ctx.font = "800 22px 'Trebuchet MS','Segoe UI',sans-serif"; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+        ctx.lineWidth = 6; ctx.strokeStyle = '#1b2a41'; ctx.strokeText(pop.text, pop.x, pop.y);
+        ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y); ctx.restore();
+      });
+    }
+
+    function loop(ts) {
+      if (!lastTime) lastTime = ts;
+      const dt = Math.min(0.05, (ts - lastTime) / 1000); lastTime = ts; globalTick++;
+      update(dt); draw(); requestAnimationFrame(loop);
+    }
+
+    function boot() {
+      seen = load('nr_seen', {});
+      maxLevel = load('nr_max', 1);
+      const saved = load('nr_lang', null);
+      const nav = (navigator.language || 'pt').slice(0, 2);
+      lang = (saved && LANGS[saved]) ? saved : (LANGS[nav] ? nav : 'pt');
+      resize();
+      initBgClouds();
+      applyLang();
+      updateHUD();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', resize);
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', boot);
+    } else {
+      boot();
+    }
+</script>
+</body>
+</html>
