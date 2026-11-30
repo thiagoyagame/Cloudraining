@@ -1,57 +1,68 @@
-<h1 align="center">🌲 KPGAME - Salve a Floresta! 🦫</h1>
+<h1 align="center">☁️ Nuvem Regadora (Cloudraining) 🌸</h1>
 
 <p align="center">
-  <img src="docs/samsung_banner_656x324.jpg" alt="Banner KPGAME - Salve a Floresta!" width="656" />
+  <img src="docs/Tela_inicial.jpg" alt="Tela Inicial do Nuvem Regadora" width="720" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android" />
+  <img src="https://img.shields.io/badge/Platform-Android_%7C_Web-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android | Web" />
   <img src="https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white" alt="HTML5" />
   <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="JavaScript" />
+  <img src="https://img.shields.io/badge/Canvas_API-00599C?style=flat-square" alt="Canvas API" />
+  <img src="https://img.shields.io/badge/Multi--Idioma-PT_%7C_EN_%7C_ES-blue?style=flat-square" alt="Multi-Idioma" />
   <img src="https://img.shields.io/badge/Status-Concluído-success?style=flat-square" alt="Status" />
 </p>
 
 ---
 
 ### 🚀 Sobre o Projeto
-O **KPGAME** é um jogo de plataforma 2D mobile desenvolvido para a plataforma **Android** com foco na **conscientização ambiental**. No controle de uma capivara equipada com uma mochila de reciclagem, o jogador embarca em uma jornada para limpar rios, combater desmatamentos, desmantelar armadilhas de caça, limpar aterros e salvar animais ameaçados pela pesca ilegal.
+**Nuvem Regadora** (*Cloudraining*) é um jogo casual 2D de estratégia e reflexos desenvolvido em **HTML5 Canvas** e **JavaScript puro**, estruturado para rodar de forma responsiva em dispositivos **Android** e navegadores modernos.
 
-Embora utilize tecnologias web (`HTML5` e `JavaScript`) em sua engine gráfica, o projeto está estruturado e configurado como um **aplicativo Android nativo** gerenciado pelo Android Studio (`Gradle/Kotlin DSL`).
+No controle de uma nuvem simpática, o jogador deve gerenciar seu reservatório de água e regar diferentes espécies de plantas na medida certa — mantendo cada uma na **faixa verde de hidratação**, evitando que murchem por falta d'água ou se afoguem pelo excesso, enquanto recarrega a nuvem no lago e enfrenta ondas de calor.
 
 <p align="center">
-  <img src="docs/fase1-rio.jpeg" alt="Gameplay da Fase 1: Rio no KPGAME" width="720" />
+  <img src="docs/Fase1.jpg" alt="Gameplay da Fase 1 no Nuvem Regadora" width="720" />
 </p>
 
 ---
 
-### 🗺️ Fases e Missões do Jogo
-O jogo conta com 5 fases temáticas progressivas:
-1. **🌳 Fase 1: Rio** — Detenha o poluidor da fábrica que está sujando as águas do rio.
-2. **🪵 Fase 2: Mata** — Enfrente o lenhador com motosserra para proteger a vegetação nativa.
-3. **🦅 Fase 3: Caça** — Resgate animais presos em gaiolas e desvie das armadilhas do caçador.
-4. **🗑️ Fase 4: Aterro** — Recolha todo o lixo espalhado e enfrente o caminhão do aterro a céu aberto.
-5. **🎣 Fase 5: Pesca** — Corte as redes de pesca ilegais e liberte peixes, tartarugas e patos de volta à natureza.
+### 🌱 Mecânicas, Plantas e Poderes
+
+#### 🪴 Espécies de Plantas
+* **🌸 Flor:** Equilibrada; exige atenção constante para permanecer na faixa ideal de umidade.
+* **🌵 Cacto:** Planta desértica que seca devagar, mas afoga facilmente se receber água em excesso.
+* **🪷 Vitória-régia:** Planta aquática que necessita de altos níveis de hidratação e seca rapidamente.
+
+#### ✨ Power-Ups (Bolhas Mágicas)
+* **✨ Chuva Dupla:** Amplia a área e a intensidade das gotas por alguns segundos.
+* **🛢️ Super Tanque:** Enche o reservatório da nuvem e permite chover sem gastar água temporariamente.
+* **🌤️ Orvalho:** Estabiliza o clima e impede que as plantas percam umidade por alguns segundos.
+
+#### 🔥 Eventos Climáticos e Progressão
+* **8 Fases Progressivas:** *Primeiros Brotos*, *Bolhas Mágicas*, *Chegou o Cacto*, *Super Tanque*, *Lagoa das Vitórias-régias*, *Orvalho da Manhã*, *Onda de Calor* e *Jardim Mestre*.
+* **Onda de Calor:** Aumenta drasticamente a taxa de evaporação das plantas nas fases avançadas.
+* **Sistema de Estrelas e Ranking Local (`localStorage`):** Avaliação de desempenho ao final de cada fase e tabela de recordes salva no dispositivo.
 
 ---
 
-### ✨ Principais Funcionalidades
-* **Aplicativo Android Nativo:** Estrutura completa de projeto mobile pronta para compilação (`.apk` / `.aab`).
-* **Mecânicas de Plataforma:** Sistema de pulo simples/duplo, física de gravidade e mecânica de natação/flutuação.
-* **Áudio Dinâmico Integrado:** Efeitos e trilha sonora gerados via Web Audio API.
-* **Controles Mobile Otimizados:** D-pad virtual e botões de toque na tela integrados ao ambiente Android.
-* **Sistema de Ranking Local (`localStorage`):** Tabela de pontuação salva no dispositivo.
+### ✨ Diferenciais Técnicos
+* **Áudio Procedural 100% Nativo:** Trilha de chuva contínua (ruído filtrado) e efeitos sonoros gerados em tempo real com a **Web Audio API**, sem dependência de arquivos externos de áudio.
+* **Internacionalização (i18n) Integrada:** Suporte completo para **Português**, **English** e **Español**, com detecção automática do idioma do dispositivo.
+* **Tutoriais Interativos com Preview Dinâmico:** Painéis explicativos ilustrados em tempo real no `<canvas>` sempre que uma nova planta, poder ou evento climático surge.
+* **Controles Híbridos:** Suporte total a **Toque / Arrastar** (mobile/tablet), **Mouse** e **Teclado** (`←` / `→` ou `A` / `D` para mover, `Espaço` para chover e `P` / `Esc` para pausar).
 
 ---
 
 ### 💻 Tecnologias Utilizadas
-* **Mobile / IDE:** Android Studio, Gradle (`build.gradle.kts`)
-* **Engine / Frontend:** HTML5 Canvas, JavaScript (ES6+), CSS3
+* **Frontend / Game Engine:** HTML5 Canvas, CSS3, JavaScript (ES6+)
 * **Áudio:** Web Audio API
+* **Mobile / Empacotamento:** Android Studio / WebView
 
 ---
 
 ### ⚙️ Como Executar o Projeto
 
-1. **Clone o repositório:**
+#### 🌐 No Navegador
+1. Clone o repositório:
    ```bash
-   git clone [https://github.com/thiagoyagame/KPGAME.git](https://github.com/thiagoyagame/KPGAME.git)
+   git clone [https://github.com/thiagoyagame/Cloudraining.git](https://github.com/thiagoyagame/Cloudraining.git)
